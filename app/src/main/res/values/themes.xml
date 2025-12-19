@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Public theme entry point -->
+    <style name="Theme.SilentGuardian" parent="Base.Theme.SilentGuardian" />
+
+    <!-- Base Application Theme - Light Mode -->
+    <style name="Base.Theme.SilentGuardian" parent="Theme.Material3.Light.NoActionBar">
+
+        <!-- Primary colors -->
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorOnPrimary">@color/white</item>
+
+        <!-- Secondary colors -->
+        <item name="colorSecondary">@color/primary_violet_purple</item>
+        <item name="colorOnSecondary">@color/white</item>
+
+        <!-- Background -->
+        <item name="android:windowBackground">@drawable/gradient_background_light</item>
+        <item name="colorSurface">@color/light_surface</item>
+        <item name="colorOnSurface">@color/light_text_primary</item>
+        <item name="android:colorBackground">@color/light_background</item>
+
+        <!-- Error / SOS -->
+        <item name="colorError">@color/sos_red</item>
+        <item name="colorOnError">@color/white</item>
+
+        <!-- Status Bar -->
+        <item name="android:statusBarColor">@color/primary_deep_blue</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+    </style>
+
+    <!-- Typography Styles -->
+    <style name="TextAppearance.SilentGuardian" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textColor">@color/light_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.SilentGuardian.Headline1" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:textSize">32sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/light_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.SilentGuardian.Headline2" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/light_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.SilentGuardian.Body1" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/light_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.SilentGuardian.Body2" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/light_text_secondary</item>
+    </style>
+
+    <!-- Button Widget Styles -->
+    <style name="Widget.SilentGuardian.Button" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/primary_color</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="cornerRadius">16dp</item>
+    </style>
+
+    <style name="Widget.SilentGuardian.Button.Primary" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/primary_color</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.SilentGuardian.Button.SOS" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/sos_red</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="cornerRadius">50dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:elevation">8dp</item>
+    </style>
+
+    <style name="Widget.SilentGuardian.Button.Secondary" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:textColor">@color/primary_color</item>
+        <item name="strokeColor">@color/primary_color</item>
+        <item name="strokeWidth">2dp</item>
+        <item name="cornerRadius">16dp</item>
+    </style>
+
+    <!-- Card Widget Styles -->
+    <style name="Widget.SilentGuardian.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">6dp</item>
+        <item name="cardBackgroundColor">@color/glass_background</item>
+    </style>
+
+    <style name="Widget.SilentGuardian.Card.Glassmorphism" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">8dp</item>
+        <item name="cardBackgroundColor">@color/glass_background</item>
+    </style>
+
+</resources>

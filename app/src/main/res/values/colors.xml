@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base Colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Brand Gradient Core -->
+    <color name="primary_color">#4A3FBF</color>
+    <color name="primary_deep_blue">#243B7C</color>
+    <color name="primary_violet_purple">#8F5AD4</color>
+
+    <!-- Accent Colors -->
+    <color name="accent_soft_purple">#A08CFF</color>
+    <color name="accent_soft_pink">#FFC6D9</color>
+
+    <!-- SOS / Status -->
+    <color name="sos_red">#FF4D57</color>
+    <color name="sos_red_dark">#C62828</color>
+    <color name="status_safe">#4CAF50</color>
+    <color name="status_alert">#FF9800</color>
+    <color name="status_danger">#FF4D57</color>
+
+    <!-- Light Theme -->
+    <color name="light_background">#F5F6FF</color>
+    <color name="light_surface">#FFFFFF</color>
+    <color name="light_text_primary">#1B1F3B</color>
+    <color name="light_text_secondary">#5A5E7A</color>
+    <color name="light_divider">#D7DAF0</color>
+
+    <!-- Dark Theme -->
+    <color name="dark_background">#0B0F24</color>
+    <color name="dark_surface">#161B33</color>
+    <color name="dark_accent_purple">#C5A6FF</color>
+    <color name="dark_sos_red">#FF6B73</color>
+    <color name="dark_text">#ECECFF</color>
+    <color name="dark_text_primary">#ECECFF</color>
+    <color name="dark_text_secondary">#B8BEE5</color>
+
+    <!-- Glassmorphism -->
+    <color name="glass_background">#80FFFFFF</color>
+    <color name="glass_background_dark">#26FFFFFF</color>
+
+    <!-- Legacy/Compatibility Colors (mapped to light theme) -->
+    <color name="background_color">#F5F6FF</color>
+    <color name="text_secondary">#5A5E7A</color>
+</resources>

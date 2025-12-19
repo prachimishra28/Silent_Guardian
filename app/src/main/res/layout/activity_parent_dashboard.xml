@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/gradient_background_light">
+
+    <!-- Header with Gradient -->
+    <LinearLayout
+        android:id="@+id/headerLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/gradient_header"
+        android:padding="20dp"
+        android:elevation="8dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Silent Guardian — Parent"
+                android:textColor="@color/white"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/childrenCountText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Children: 0"
+                android:textColor="@color/white"
+                android:textSize="14sp"
+                android:background="@drawable/glassmorphism_card"
+                android:padding="8dp"
+                android:layout_marginStart="8dp" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/connectionStatusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="No children connected"
+            android:textColor="@color/white"
+            android:textSize="14sp"
+            android:layout_marginTop="8dp" />
+
+        <TextView
+            android:id="@+id/connectionDetailText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Generate an invite code or enter your child's code to link."
+            android:textColor="@color/white"
+            android:textSize="12sp"
+            android:layout_marginTop="4dp"
+            android:alpha="0.9" />
+
+    </LinearLayout>
+
+    <!-- Map Container - Takes 80% of screen height -->
+    <FrameLayout
+        android:id="@+id/mapContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/glassmorphism_card"
+        app:layout_constraintTop_toBottomOf="@id/headerLayout"
+        app:layout_constraintBottom_toTopOf="@id/actionButtonsLayout"
+        app:layout_constraintHeight_percent="0.8">
+
+        <com.google.android.gms.maps.MapView
+            android:id="@+id/mapView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/mapErrorText"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:text="⚠️ Maps not available. Please check Google Maps API key configuration."
+            android:textSize="14sp"
+            android:textColor="@color/white"
+            android:gravity="center"
+            android:background="@color/sos_red"
+            android:visibility="gone"
+            android:padding="16dp" />
+
+        <!-- Map Controls Overlay -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:orientation="vertical"
+            android:layout_margin="12dp">
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/refreshLocationButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:src="@android:drawable/ic_menu_rotate"
+                android:layout_marginBottom="8dp"
+                app:backgroundTint="@color/glass_background"
+                app:tint="@color/white" />
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/centerMapButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:src="@android:drawable/ic_menu_mylocation"
+                app:backgroundTint="@color/glass_background"
+                app:tint="@color/white" />
+
+        </LinearLayout>
+
+    </FrameLayout>
+
+    <!-- Action Buttons Layout -->
+    <LinearLayout
+        android:id="@+id/actionButtonsLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <!-- Emergency Actions Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <Button
+                android:id="@+id/emergencyButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="🚨 EMERGENCY"
+                android:textColor="@color/white"
+                android:textStyle="bold"
+                android:backgroundTint="@color/sos_red"
+                app:cornerRadius="12dp" />
+
+            <Button
+                android:id="@+id/sosAlertButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="🆘 SOS Alert"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/accent_soft_pink"
+                app:cornerRadius="12dp" />
+
+        </LinearLayout>
+
+        <!-- Quick Actions Row 1 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <Button
+                android:id="@+id/addChildButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="➕ Add Child"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/status_safe"
+                app:cornerRadius="12dp" />
+
+            <Button
+                android:id="@+id/geofencingButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="📍 Geofencing"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/accent_soft_purple"
+                app:cornerRadius="12dp" />
+
+        </LinearLayout>
+
+        <!-- Quick Actions Row 2 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <Button
+                android:id="@+id/viewEvidenceButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="📹 View Evidence"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/primary_violet_purple"
+                app:cornerRadius="12dp" />
+
+            <Button
+                android:id="@+id/dailySummaryButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="📊 Daily Summary"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/primary_deep_blue"
+                app:cornerRadius="12dp" />
+
+        </LinearLayout>
+
+        <!-- Profile and Logout Buttons Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/profileButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="👤 Profile"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/primary_deep_blue"
+                app:cornerRadius="12dp" />
+
+            <Button
+                android:id="@+id/logoutButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="🚪 Logout"
+                android:textColor="@color/white"
+                android:backgroundTint="@color/sos_red"
+                app:cornerRadius="12dp" />
+
+        </LinearLayout>
+
+        <!-- Refresh Children Button -->
+        <Button
+            android:id="@+id/refreshChildrenButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="🔄 Refresh Children List"
+            android:textColor="@color/white"
+            android:backgroundTint="@color/accent_soft_purple"
+            android:layout_marginTop="8dp"
+            app:cornerRadius="12dp" />
+
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

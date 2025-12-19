@@ -1,0 +1,662 @@
+Silent Guardian – Core Code Modules
+===================================
+
+1. Authentication (OTP Login)
+----------------------------
+```java
+package com.example.silentguardian.auth;
+
+import android.app.Activity;
+import android.os.CountDownTimer;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+
+import com.google.firebase.FirebaseException;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.PhoneAuthCredential;
+import com.google.firebase.auth.PhoneAuthOptions;
+import com.google.firebase.auth.PhoneAuthProvider;
+
+import java.util.concurrent.TimeUnit;
+
+public class OtpAuthManager {
+
+    public interface Callback {
+        void onCodeSent(String verificationId, PhoneAuthProvider.ForceResendingToken token);
+        void onVerificationCompleted(FirebaseUser user);
+        void onVerificationFailed(String message);
+        void onTimeout();
+    }
+
+    private final FirebaseAuth auth = FirebaseAuth.getInstance();
+    private CountDownTimer timer;
+
+    public void sendOtp(String phoneNumber, Activity activity, Callback callback) {
+        PhoneAuthOptions options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phoneNumber)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(activity)
+                .setCallbacks(new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                    @Override
+                    public void onVerificationCompleted(@NonNull PhoneAuthCredential credential) {
+                        auth.signInWithCredential(credential)
+                                .addOnSuccessListener(result -> callback.onVerificationCompleted(result.getUser()))
+                                .addOnFailureListener(e -> callback.onVerificationFailed(e.getMessage()));
+                    }
+
+                    @Override
+                    public void onVerificationFailed(@NonNull FirebaseException e) {
+                        callback.onVerificationFailed(e.getMessage());
+                    }
+
+                    @Override
+                    public void onCodeSent(@NonNull String verificationId,
+                                           @NonNull PhoneAuthProvider.ForceResendingToken token) {
+                        callback.onCodeSent(verificationId, token);
+                        startTimeout(callback);
+                    }
+                })
+                .build();
+
+        PhoneAuthProvider.verifyPhoneNumber(options);
+    }
+
+    public void verifyOtp(String verificationId, String smsCode, Callback callback) {
+        PhoneAuthCredential credential = PhoneAuthProvider.getCredential(verificationId, smsCode);
+        auth.signInWithCredential(credential)
+                .addOnSuccessListener(result -> callback.onVerificationCompleted(result.getUser()))
+                .addOnFailureListener(e -> callback.onVerificationFailed(e.getMessage()));
+    }
+
+    private void startTimeout(Callback callback) {
+        cancelTimer();
+        timer = new CountDownTimer(60000, 1000) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                Log.d("OtpAuthManager", "OTP timer: " + millisUntilFinished / 1000);
+            }
+
+            @Override
+            public void onFinish() {
+                callback.onTimeout();
+            }
+        }.start();
+    }
+
+    public void cancelTimer() {
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
+    }
+}
+```
+
+2. Guardian Invite / Linking
+---------------------------
+```java
+package com.example.silentguardian.guardian;
+
+import androidx.annotation.NonNull;
+
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+
+import java.security.SecureRandom;
+import java.util.HashMap;
+import java.util.Map;
+
+public class GuardianInviteManager {
+
+    private static final String INVITES_PATH = "guardianInvites";
+    private final DatabaseReference invitesRef;
+    private final SecureRandom random = new SecureRandom();
+
+    public GuardianInviteManager() {
+        invitesRef = FirebaseDatabase.getInstance().getReference(INVITES_PATH);
+    }
+
+    public Task<Void> createInvite(@NonNull String guardianPhone) {
+        String userId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        String code = String.format("%06d", random.nextInt(1_000_000));
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("code", code);
+        data.put("userId", userId);
+        data.put("guardianPhone", guardianPhone);
+        data.put("status", "PENDING");
+        data.put("createdAt", Timestamp.now().toDate().getTime());
+
+        return invitesRef.child(code).setValue(data);
+    }
+
+    public Task<Void> acceptInvite(@NonNull String code, @NonNull String guardianName) {
+        String guardianId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("guardianId", guardianId);
+        updates.put("guardianName", guardianName);
+        updates.put("status", "ACCEPTED");
+        updates.put("acceptedAt", Timestamp.now().toDate().getTime());
+        return invitesRef.child(code).updateChildren(updates);
+    }
+}
+```
+
+3. Shake Detection / SOS Trigger
+-------------------------------
+```java
+package com.example.silentguardian.trigger;
+
+import android.app.Service;
+import android.content.Intent;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.IBinder;
+import android.os.PowerManager;
+
+import androidx.annotation.Nullable;
+
+public class ShakeDetectionService extends Service implements SensorEventListener {
+
+    public static final String ACTION_SHAKE_ALERT = "com.example.silentguardian.ACTION_SHAKE_ALERT";
+    private static final float SHAKE_THRESHOLD = 12.5f;
+    private static final int SHAKE_COOLDOWN_MS = 7000;
+
+    private SensorManager sensorManager;
+    private Sensor accelerometer;
+    private long lastTriggerTime = 0L;
+    private float lastAccel;
+    private float currentAccel;
+    private float accel;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+        accel = SensorManager.GRAVITY_EARTH;
+        currentAccel = SensorManager.GRAVITY_EARTH;
+        lastAccel = SensorManager.GRAVITY_EARTH;
+        acquireWakeLock();
+    }
+
+    private void acquireWakeLock() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm != null) {
+            PowerManager.WakeLock wakeLock =
+                    pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SilentGuardian:ShakeLock");
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire(10 * 60 * 1000L);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        sensorManager.unregisterListener(this);
+        super.onDestroy();
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        float x = event.values[0];
+        float y = event.values[1];
+        float z = event.values[2];
+
+        lastAccel = currentAccel;
+        currentAccel = (float) Math.sqrt((double) (x * x + y * y + z * z));
+        float delta = currentAccel - lastAccel;
+        accel = accel * 0.9f + delta;
+
+        long now = System.currentTimeMillis();
+        if (accel > SHAKE_THRESHOLD && now - lastTriggerTime > SHAKE_COOLDOWN_MS) {
+            lastTriggerTime = now;
+            Intent intent = new Intent(ACTION_SHAKE_ALERT);
+            sendBroadcast(intent);
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        // no-op
+    }
+}
+```
+
+4. Incident Creation
+-------------------
+```java
+package com.example.silentguardian.incident;
+
+import androidx.annotation.NonNull;
+
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class IncidentRepository {
+
+    private final DatabaseReference incidentsRef =
+            FirebaseDatabase.getInstance().getReference("incidents");
+
+    public Task<String> createIncident(@NonNull Incident incident) {
+        String userId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        String incidentId = incidentsRef.child(userId).push().getKey();
+        Map<String, Object> payload = incident.toMap();
+        return incidentsRef.child(userId)
+                .child(incidentId)
+                .setValue(payload)
+                .continueWith(task -> incidentId);
+    }
+
+    public Task<Void> updateStatus(@NonNull String incidentId, @NonNull String status) {
+        String userId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("status", status);
+        updates.put("updatedAt", System.currentTimeMillis());
+        return incidentsRef.child(userId).child(incidentId).updateChildren(updates);
+    }
+}
+```
+
+5. Video / Audio Recording
+-------------------------
+```java
+package com.example.silentguardian.media;
+
+import android.content.Context;
+import android.net.Uri;
+
+import androidx.annotation.NonNull;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.video.FileOutputOptions;
+import androidx.camera.video.PendingRecording;
+import androidx.camera.video.QualitySelector;
+import androidx.camera.video.Recorder;
+import androidx.camera.video.VideoCapture;
+import androidx.camera.video.VideoRecordEvent;
+import androidx.lifecycle.LifecycleOwner;
+
+import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MediaCaptureManager {
+
+    public interface Listener {
+        void onRecordingStarted();
+        void onRecordingFinished(Uri uri);
+        void onError(String message);
+    }
+
+    private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
+    private final Context context;
+    private VideoCapture<Recorder> videoCapture;
+    private PendingRecording pendingRecording;
+
+    public MediaCaptureManager(Context context) {
+        this.context = context.getApplicationContext();
+    }
+
+    public void startCamera(LifecycleOwner owner) {
+        ProcessCameraProvider.getInstance(context).addListener(() -> {
+            try {
+                ProcessCameraProvider cameraProvider = ProcessCameraProvider.getInstance(context).get();
+                Recorder recorder = new Recorder.Builder()
+                        .setQualitySelector(QualitySelector.from(QualitySelector.QUALITY_480P))
+                        .build();
+                videoCapture = VideoCapture.withOutput(recorder);
+                Preview preview = new Preview.Builder().build();
+                preview.setSurfaceProvider(null);
+                cameraProvider.unbindAll();
+                cameraProvider.bindToLifecycle(owner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        videoCapture);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }, cameraExecutor);
+    }
+
+    public void startRecording(File outputFile, Listener listener) {
+        if (videoCapture == null) {
+            listener.onError("Camera not ready");
+            return;
+        }
+
+        FileOutputOptions options = new FileOutputOptions.Builder(outputFile).build();
+        pendingRecording = videoCapture.getOutput().prepareRecording(context, options);
+        pendingRecording.start(cameraExecutor, event -> {
+            if (event instanceof VideoRecordEvent.Start) {
+                listener.onRecordingStarted();
+            } else if (event instanceof VideoRecordEvent.Finalize finalizeEvent) {
+                if (!finalizeEvent.hasError()) {
+                    listener.onRecordingFinished(finalizeEvent.getOutputResults().getOutputUri());
+                } else {
+                    listener.onError(finalizeEvent.getError().getMessage());
+                }
+            }
+        });
+    }
+
+    public void stopRecording() {
+        if (pendingRecording != null) {
+            pendingRecording.stop();
+            pendingRecording = null;
+        }
+    }
+}
+```
+
+6. Firebase Upload
+-----------------
+```java
+package com.example.silentguardian.media;
+
+import android.net.Uri;
+
+import androidx.annotation.NonNull;
+
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
+
+import java.io.File;
+
+public class FirebaseStorageUploader {
+
+    private final StorageReference storageRef = FirebaseStorage.getInstance().getReference("incidentMedia");
+
+    public Task<Uri> uploadIncidentMedia(@NonNull String incidentId, @NonNull File file) {
+        Uri fileUri = Uri.fromFile(file);
+        StorageReference ref = storageRef.child(incidentId).child(fileUri.getLastPathSegment());
+        return ref.putFile(fileUri)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    return ref.getDownloadUrl();
+                });
+    }
+}
+```
+
+7. Live Location Update
+-----------------------
+```java
+package com.example.silentguardian.location;
+
+import android.annotation.SuppressLint;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.os.IBinder;
+
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.database.FirebaseDatabase;
+
+public class IncidentLocationService extends Service {
+
+    private static final String CHANNEL_ID = "incident_location_channel";
+    private FusedLocationProviderClient fusedLocationClient;
+    private LocationCallback callback;
+    private String incidentId;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+        createNotificationChannel();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        incidentId = intent.getStringExtra("incidentId");
+        startForeground(1, buildNotification());
+        requestUpdates();
+        return START_STICKY;
+    }
+
+    private Notification buildNotification() {
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("Silent Guardian")
+                .setContentText("Sharing live incident location")
+                .setSmallIcon(android.R.drawable.ic_dialog_map)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .build();
+    }
+
+    private void createNotificationChannel() {
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, "Incident Location", NotificationManager.IMPORTANCE_HIGH);
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) {
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void requestUpdates() {
+        LocationRequest request = LocationRequest.create()
+                .setInterval(10000)
+                .setFastestInterval(5000)
+                .setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
+
+        callback = new LocationCallback() {
+            @Override
+            public void onLocationResult(LocationResult locationResult) {
+                if (locationResult == null) return;
+                FirebaseDatabase.getInstance()
+                        .getReference("incidentLocations")
+                        .child(FirebaseAuth.getInstance().getCurrentUser().getUid())
+                        .child(incidentId)
+                        .push()
+                        .setValue(locationResult.getLastLocation());
+            }
+        };
+        fusedLocationClient.requestLocationUpdates(request, callback, getMainLooper());
+    }
+
+    @Override
+    public void onDestroy() {
+        fusedLocationClient.removeLocationUpdates(callback);
+        super.onDestroy();
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
+```
+
+8. Cloud Function
+-----------------
+```javascript
+// functions/index.js
+const functions = require("firebase-functions");
+const admin = require("firebase-admin");
+const fetch = require("node-fetch");
+
+admin.initializeApp();
+
+exports.onIncidentCreated = functions.database
+    .ref("/incidents/{userId}/{incidentId}")
+    .onCreate(async (snapshot, context) => {
+        const incident = snapshot.val();
+        const userId = context.params.userId;
+        const incidentId = context.params.incidentId;
+
+        const guardiansSnap = await admin.database()
+            .ref(`/userGuardians/${userId}`)
+            .orderByChild("status")
+            .equalTo("ACCEPTED")
+            .once("value");
+
+        const tokens = [];
+        const smsTargets = [];
+        guardiansSnap.forEach(child => {
+            const guardian = child.val();
+            if (guardian.fcmToken) tokens.push(guardian.fcmToken);
+            if (guardian.phone) smsTargets.push(guardian.phone);
+        });
+
+        if (tokens.length > 0) {
+            await admin.messaging().sendMulticast({
+                tokens,
+                data: {
+                    incidentId,
+                    userId,
+                    triggerType: incident.triggerType,
+                    lat: String(incident.location.lat),
+                    lng: String(incident.location.lng)
+                },
+                notification: {
+                    title: "Silent Guardian Alert",
+                    body: `${incident.userName} needs help`
+                }
+            });
+        }
+
+        for (const phone of smsTargets) {
+            await fetch("https://api.msg91.com/api/v5/flow/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "authkey": functions.config().msg91.key
+                },
+                body: JSON.stringify({
+                    template_id: functions.config().msg91.template,
+                    mobiles: phone,
+                    VAR1: incident.userName,
+                    VAR2: incident.locationUrl
+                })
+            });
+        }
+    });
+```
+
+9. Notification Sending
+----------------------
+```java
+package com.example.silentguardian.notification;
+
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.messaging.FirebaseMessaging;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class NotificationDispatcher {
+
+    private final DatabaseReference logRef =
+            FirebaseDatabase.getInstance().getReference("notificationLogs");
+
+    public void registerToken(@NonNull String userId) {
+        FirebaseMessaging.getInstance().getToken()
+                .addOnSuccessListener(token -> {
+                    FirebaseDatabase.getInstance()
+                            .getReference("userGuardians")
+                            .child(userId)
+                            .child(FirebaseMessaging.getInstance().getApp().getName())
+                            .child("fcmToken")
+                            .setValue(token);
+                })
+                .addOnFailureListener(e -> Log.e("NotificationDispatcher", "Token error", e));
+    }
+
+    public void logDelivery(@NonNull String incidentId,
+                            @NonNull String guardianId,
+                            boolean delivered) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("incidentId", incidentId);
+        payload.put("guardianId", guardianId);
+        payload.put("delivered", delivered);
+        payload.put("timestamp", System.currentTimeMillis());
+        logRef.push().setValue(payload);
+    }
+}
+```
+
+10. Database Model Classes (Optional)
+------------------------------------
+```java
+package com.example.silentguardian.model;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class Incident {
+    public String incidentId;
+    public String triggerType;
+    public double lat;
+    public double lng;
+    public String status;
+    public long createdAt;
+    public long updatedAt;
+    public String userName;
+
+    public Incident() {
+        // Required for Firebase
+    }
+
+    public Incident(String triggerType, double lat, double lng, String userName) {
+        this.triggerType = triggerType;
+        this.lat = lat;
+        this.lng = lng;
+        this.userName = userName;
+        this.status = "ACTIVE";
+        this.createdAt = System.currentTimeMillis();
+        this.updatedAt = this.createdAt;
+    }
+
+    public Map<String, Object> toMap() {
+        Map<String, Object> map = new HashMap<>();
+        map.put("triggerType", triggerType);
+        map.put("lat", lat);
+        map.put("lng", lng);
+        map.put("status", status);
+        map.put("createdAt", createdAt);
+        map.put("updatedAt", updatedAt);
+        map.put("userName", userName);
+        return map;
+    }
+}
+```
+
